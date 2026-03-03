@@ -4,7 +4,6 @@ import { getDefaultBaseUrl, http, uploadFile } from "./api";
 export default function App() {
   const [baseUrl, setBaseUrl] = useState(getDefaultBaseUrl());
   const [connected, setConnected] = useState(false);
-  const [health, setHealth] = useState(null);
   const [files, setFiles] = useState([]);
   const [downloads, setDownloads] = useState({});
   const [selectedFile, setSelectedFile] = useState(null);
@@ -12,12 +11,28 @@ export default function App() {
   const [error, setError] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [ownerTokens, setOwnerTokens] = useState(() => {
+    try {
+      const raw = window.localStorage.getItem("p2p_owner_tokens");
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  function saveOwnerTokens(next) {
+    setOwnerTokens(next);
+    try {
+      window.localStorage.setItem("p2p_owner_tokens", JSON.stringify(next));
+    } catch {
+      // ignore storage failures
+    }
+  }
 
   async function connect() {
     setError("");
     try {
-      const data = await http(baseUrl, "GET", "/health");
-      setHealth(data);
+      await http(baseUrl, "GET", "/health");
       setConnected(true);
       setStatusMessage("Peer API connected");
     } catch (err) {
@@ -55,6 +70,10 @@ export default function App() {
     setStatusMessage("");
     try {
       const res = await uploadFile(baseUrl, selectedFile);
+      if (res.ownerToken) {
+        const next = { ...ownerTokens, [res.fileId]: res.ownerToken };
+        saveOwnerTokens(next);
+      }
       setStatusMessage(`Now seeding: ${selectedFile.name} (fileId ${res.fileId})`);
       setSelectedFile(null);
       await refreshAll();
@@ -85,7 +104,11 @@ export default function App() {
     setError("");
     setStatusMessage("");
     try {
-      await http(baseUrl, "DELETE", `/local/files/${fileId}`);
+      const ownerToken = ownerTokens[fileId];
+      await http(baseUrl, "DELETE", `/local/files/${fileId}`, { ownerToken });
+      const next = { ...ownerTokens };
+      delete next[fileId];
+      saveOwnerTokens(next);
       setStatusMessage(`Stopped sharing: ${fileId}`);
       await refreshAll();
     } catch (err) {
@@ -154,12 +177,6 @@ export default function App() {
           />
           <button onClick={connect}>Connect</button>
         </div>
-        <div className="row">
-          <span className={connected ? "ok" : "bad"}>
-            {connected ? "Connected" : "Disconnected"}
-          </span>
-          {health?.peerId && <code>{health.peerId}</code>}
-        </div>
       </section>
 
       {error && <section className="panel error">{error}</section>}
@@ -218,7 +235,7 @@ export default function App() {
                     <button disabled={busy} onClick={() => startDownload(f.fileId)}>
                       Download
                     </button>
-                    {downloads[f.fileId]?.assembledFile && (
+                    {downloads[f.fileId]?.assembledFile && ownerTokens[f.fileId] && (
                       <button
                         className="danger-btn"
                         disabled={busy}

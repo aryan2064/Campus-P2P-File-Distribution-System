@@ -2,6 +2,7 @@ require('dotenv').config();
 const os = require("os");
 const path = require("path");
 const fs = require("fs");
+const crypto = require("crypto");
 const express = require("express");
 const multer = require("multer");
 const { computeFilePieces } = require("./hashUtil");
@@ -39,6 +40,7 @@ const pieceManager = new PieceManager(PEER_DATA_DIR);
 let peerId = null;
 let peerWire = null;
 let downloader = null;
+const fileOwnerTokens = new Map();
 
 async function bootstrap() {
   const reg = await trackerClient.registerPeer({
@@ -99,9 +101,15 @@ app.get("/local/files", async (_req, res) => {
 app.delete("/local/files/:fileId", async (req, res) => {
   const { fileId } = req.params;
   try {
+    const requiredToken = fileOwnerTokens.get(fileId);
+    const providedToken = req.body?.ownerToken;
+    if (requiredToken && providedToken !== requiredToken) {
+      return res.status(403).json({ error: "only sharing owner can stop sharing this file" });
+    }
     downloader.stop(fileId);
     await trackerClient.removePeerFromFile(fileId, peerId);
     pieceManager.removeFileData(fileId);
+    fileOwnerTokens.delete(fileId);
     return res.json({ ok: true, fileId });
   } catch (err) {
     console.error("local/files delete failed:", err.message);
@@ -109,7 +117,7 @@ app.delete("/local/files/:fileId", async (req, res) => {
   }
 });
 
-async function registerAndSeedFile(filePath, fileNameOverride = null) {
+async function registerAndSeedFile(filePath, fileNameOverride = null, ownerToken = null) {
   const computed = computeFilePieces(filePath, PIECE_SIZE);
   const finalFileName = fileNameOverride || computed.fileName;
   const registerResp = await trackerClient.registerFile({
@@ -141,6 +149,9 @@ async function registerAndSeedFile(filePath, fileNameOverride = null) {
     bitfield: pieceManager.getBitfield(metadata.fileId),
     isSeeder: true
   });
+  if (ownerToken) {
+    fileOwnerTokens.set(metadata.fileId, ownerToken);
+  }
   return { fileId: metadata.fileId, totalPieces: metadata.totalPieces };
 }
 
@@ -161,10 +172,16 @@ app.post("/local/files/upload", upload.single("file"), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: "file is required" });
     uploadedPath = req.file.path;
-    const seeded = await registerAndSeedFile(uploadedPath, path.basename(req.file.originalname));
+    const ownerToken = crypto.randomUUID();
+    const seeded = await registerAndSeedFile(
+      uploadedPath,
+      path.basename(req.file.originalname),
+      ownerToken
+    );
     return res.status(201).json({
       ...seeded,
-      fileName: req.file.originalname
+      fileName: req.file.originalname,
+      ownerToken
     });
   } catch (err) {
     console.error("local/files/upload failed:", err.message);
