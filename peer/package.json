@@ -1,0 +1,15 @@
+{
+    "name":  "peer",
+    "version":  "0.1.0",
+    "type":  "commonjs",
+    "main":  "src/server.js",
+    "scripts":  {
+                    "dev":  "node src/server.js",
+                    "test":  "node --test test"
+                },
+    "dependencies":  {
+                         "express":  "^4.19.2",
+                         "dotenv":  "^16.4.7",
+                         "multer": "^2.0.2"
+                     }
+}

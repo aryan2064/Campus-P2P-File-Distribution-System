@@ -1,0 +1,19 @@
+{
+    "name":  "campus-p2p",
+    "private":  true,
+    "version":  "0.1.0",
+    "workspaces":  [
+                       "shared",
+                       "tracker",
+                       "peer",
+                       "client"
+                   ],
+  "scripts":  {
+                    "demo:stack":  "node scripts/demo.js",
+                    "dev:client":  "npm --workspace client run dev",
+                    "dev:tracker":  "npm --workspace tracker run dev",
+                    "benchmark":  "node scripts/benchmark.js",
+                    "dev:peer":  "npm --workspace peer run dev",
+                    "scale:benchmark": "node scripts/scale-benchmark.js"
+                }
+}

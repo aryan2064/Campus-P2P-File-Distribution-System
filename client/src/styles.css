@@ -1,0 +1,213 @@
+:root {
+  --bg-1: #f2f7f5;
+  --bg-2: #e4efe9;
+  --panel: #ffffffd9;
+  --ink: #102a20;
+  --muted: #4f6c60;
+  --line: #c5dbd0;
+  --brand: #117a65;
+  --brand-2: #0c5f4e;
+  --warn: #ab4521;
+  --ok: #0f7a4f;
+  --danger: #9f1f3f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Manrope", "Segoe UI", sans-serif;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 8% 12%, #d7f2e7 0, #d7f2e700 42%),
+    radial-gradient(circle at 92% 18%, #cdeee9 0, #cdeee900 38%),
+    linear-gradient(165deg, var(--bg-1), var(--bg-2));
+  min-height: 100vh;
+}
+
+.page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 24px 14px 36px;
+  display: grid;
+  gap: 14px;
+}
+
+.hero {
+  border-radius: 16px;
+  padding: 18px;
+  color: #ecfff7;
+  background:
+    radial-gradient(circle at 80% 15%, #7ed6be90, transparent 46%),
+    linear-gradient(140deg, #104b3e, #1a7060);
+  box-shadow: 0 18px 40px #10322833;
+}
+
+.hero h1 {
+  margin: 0;
+  font-size: clamp(1.8rem, 3vw, 2.5rem);
+  letter-spacing: 0.01em;
+}
+
+.hero p {
+  margin: 8px 0 0;
+  color: #d8f8ec;
+}
+
+.panel {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: 0 12px 28px #11392a1a;
+}
+
+.row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.row.top {
+  justify-content: space-between;
+}
+
+label {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+input,
+button {
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 0.94rem;
+}
+
+input {
+  flex: 1;
+  min-width: 220px;
+  background: #f9fffc;
+  color: var(--ink);
+}
+
+button {
+  cursor: pointer;
+  color: #f3fffb;
+  background: linear-gradient(120deg, var(--brand), var(--brand-2));
+  border-color: #0d5f4f;
+  transition: transform 120ms ease, filter 120ms ease;
+}
+
+button:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.02);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.ok {
+  color: var(--ok);
+  font-weight: 800;
+}
+
+.bad {
+  color: var(--danger);
+  font-weight: 800;
+}
+
+.error {
+  color: var(--danger);
+  border-color: #f1c7d2;
+  background: #fff0f4;
+}
+
+.success {
+  color: var(--ok);
+  border-color: #bce8d4;
+  background: #effcf5;
+}
+
+.actions h2,
+.panel h2 {
+  margin-top: 0;
+}
+
+.upload-box {
+  border: 1px dashed #95c9b2;
+  border-radius: 12px;
+  padding: 12px;
+  background: #f5fcf9;
+  display: grid;
+  gap: 10px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 10px 8px;
+  border-bottom: 1px solid #d8e9e1;
+  text-align: left;
+  font-size: 0.92rem;
+}
+
+th {
+  color: var(--muted);
+}
+
+.download-card {
+  border: 1px solid #c8ddd3;
+  border-radius: 11px;
+  padding: 10px;
+  margin-top: 10px;
+  background: #f9fffc;
+  display: grid;
+  gap: 8px;
+}
+
+.bar {
+  height: 9px;
+  border-radius: 999px;
+  background: #d6ece1;
+  overflow: hidden;
+}
+
+.bar span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #10a37f, #34c8a6);
+  transition: width 220ms ease;
+}
+
+.meta {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+code {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.8rem;
+  color: #34554a;
+  word-break: break-all;
+}
+
+@media (max-width: 760px) {
+  .page {
+    padding: 12px 10px 24px;
+  }
+}
