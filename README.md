@@ -79,6 +79,7 @@ npm run dev:client
 5. In **Available Files**, click **Download** (or paste `fileId` in Download by ID).
 6. Track progress in **My Download Sessions**.
 7. Click **Save To Device** to download the completed file to your browser's default download folder.
+8. Click **Stop Sharing** on a file to remove local data for that file and unregister this peer from seeding it.
 
 ### 5) Start a second local peer (optional)
 

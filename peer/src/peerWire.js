@@ -98,7 +98,13 @@ class PeerWire {
         conn.sentHandshake = true;
       }
       if (!conn.sentBitfield) {
-        const bitfield = this.pieceManager.getBitfield(message.fileId);
+        let bitfield = null;
+        try {
+          bitfield = this.pieceManager.getBitfield(message.fileId);
+        } catch {
+          // File removed or unknown on this peer; don't advertise bitfield.
+          return;
+        }
         this.send(conn.socket, { type: MESSAGE_TYPES.BITFIELD, fileId: message.fileId, bitfield });
         conn.sentBitfield = true;
       }
@@ -112,7 +118,13 @@ class PeerWire {
     }
 
     if (message.type === MESSAGE_TYPES.REQUEST) {
-      const piece = this.pieceManager.readPiece(message.fileId, message.pieceIndex);
+      let piece = null;
+      try {
+        piece = this.pieceManager.readPiece(message.fileId, message.pieceIndex);
+      } catch {
+        // File removed or unknown, ignore request.
+        return;
+      }
       if (!piece) return;
       this.stats.uploadedBytes += Buffer.byteLength(piece.data, "base64");
       this.send(conn.socket, {

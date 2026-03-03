@@ -80,6 +80,21 @@ export default function App() {
     }
   }
 
+  async function stopSharing(fileId) {
+    setBusy(true);
+    setError("");
+    setStatusMessage("");
+    try {
+      await http(baseUrl, "DELETE", `/local/files/${fileId}`);
+      setStatusMessage(`Stopped sharing: ${fileId}`);
+      await refreshAll();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function manualAssemble(fileId) {
     setBusy(true);
     setError("");
@@ -199,9 +214,20 @@ export default function App() {
                 <td>{formatBytes(f.totalSize)}</td>
                 <td>{f.peerCount}</td>
                 <td>
-                  <button disabled={busy} onClick={() => startDownload(f.fileId)}>
-                    Download
-                  </button>
+                  <div className="row">
+                    <button disabled={busy} onClick={() => startDownload(f.fileId)}>
+                      Download
+                    </button>
+                    {downloads[f.fileId]?.assembledFile && (
+                      <button
+                        className="danger-btn"
+                        disabled={busy}
+                        onClick={() => stopSharing(f.fileId)}
+                      >
+                        Stop Sharing
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}

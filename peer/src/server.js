@@ -28,7 +28,7 @@ const upload = multer({ dest: UPLOAD_DIR });
 app.use(express.json({ limit: "5mb" }));
 app.use((req, res, next) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
+  res.setHeader("Access-Control-Allow-Methods", "GET,POST,DELETE,OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
   if (req.method === "OPTIONS") return res.sendStatus(204);
   return next();
@@ -94,6 +94,19 @@ app.get("/health", (_req, res) => {
 app.get("/local/files", async (_req, res) => {
   const files = await trackerClient.listFiles();
   res.json(files);
+});
+
+app.delete("/local/files/:fileId", async (req, res) => {
+  const { fileId } = req.params;
+  try {
+    downloader.stop(fileId);
+    await trackerClient.removePeerFromFile(fileId, peerId);
+    pieceManager.removeFileData(fileId);
+    return res.json({ ok: true, fileId });
+  } catch (err) {
+    console.error("local/files delete failed:", err.message);
+    return res.status(400).json({ error: err.message || "failed to remove file" });
+  }
 });
 
 async function registerAndSeedFile(filePath, fileNameOverride = null) {

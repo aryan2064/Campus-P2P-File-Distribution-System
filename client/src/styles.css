@@ -114,6 +114,11 @@ button:disabled {
   opacity: 0.65;
 }
 
+.danger-btn {
+  background: linear-gradient(120deg, #b43a37, #8d2724);
+  border-color: #7d2321;
+}
+
 .ok {
   color: var(--ok);
   font-weight: 800;

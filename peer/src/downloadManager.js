@@ -9,20 +9,33 @@ class DownloadManager {
     this.stats = stats;
     this.onFileComplete = onFileComplete || (async () => {});
     this.activeLoops = new Map();
+    this.cancelled = new Set();
   }
 
   async start(fileId) {
+    this.cancelled.delete(fileId);
     if (this.activeLoops.has(fileId)) return;
     const loop = this.run(fileId).finally(() => {
       this.activeLoops.delete(fileId);
+      this.cancelled.delete(fileId);
     });
     this.activeLoops.set(fileId, loop);
     await loop;
   }
 
+  stop(fileId) {
+    this.cancelled.add(fileId);
+  }
+
   async run(fileId) {
-    while (!this.pieceManager.isComplete(fileId)) {
-      const peerList = await this.trackerClient.getFilePeers(fileId, this.peerId);
+    while (!this.cancelled.has(fileId) && !this.pieceManager.isComplete(fileId)) {
+      let peerList = null;
+      try {
+        peerList = await this.trackerClient.getFilePeers(fileId, this.peerId);
+      } catch {
+        await sleep(500);
+        continue;
+      }
       const peerInfos = peerList.peers || [];
       if (peerInfos.length === 0) {
         await sleep(1000);
@@ -45,14 +58,20 @@ class DownloadManager {
         continue;
       }
 
-      await Promise.all(connections.map((conn) => this.downloadFromConnection(fileId, conn)));
-      await this.trackerClient.updateBitfield(fileId, {
-        peerId: this.peerId,
-        bitfield: this.pieceManager.getBitfield(fileId),
-        isSeeder: this.pieceManager.isComplete(fileId)
-      });
+      try {
+        await Promise.all(connections.map((conn) => this.downloadFromConnection(fileId, conn)));
+        await this.trackerClient.updateBitfield(fileId, {
+          peerId: this.peerId,
+          bitfield: this.pieceManager.getBitfield(fileId),
+          isSeeder: this.pieceManager.isComplete(fileId)
+        });
+      } catch {
+        // File may have been removed locally while loop was active.
+        if (this.cancelled.has(fileId)) return;
+      }
       await sleep(100);
     }
+    if (this.cancelled.has(fileId)) return;
     await this.onFileComplete(fileId);
   }
 

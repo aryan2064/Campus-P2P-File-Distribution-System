@@ -62,6 +62,19 @@ function createFileRoutes(trackerService) {
     }
   });
 
+  router.delete("/:fileId/peers/:peerId", (req, res, next) => {
+    try {
+      const ok = trackerService.removePeerFromFile({
+        fileId: req.params.fileId,
+        peerId: req.params.peerId
+      });
+      if (!ok) throw notFound("peer or file not found");
+      res.json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   return router;
 }
 

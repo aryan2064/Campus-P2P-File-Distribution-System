@@ -40,6 +40,10 @@ async function updateBitfield(fileId, payload) {
   return request("POST", `/api/files/${fileId}/bitfield`, payload);
 }
 
+async function removePeerFromFile(fileId, peerId) {
+  return request("DELETE", `/api/files/${fileId}/peers/${peerId}`);
+}
+
 module.exports = {
   registerPeer,
   heartbeat,
@@ -47,5 +51,6 @@ module.exports = {
   listFiles,
   getFile,
   getFilePeers,
-  updateBitfield
+  updateBitfield,
+  removePeerFromFile
 };

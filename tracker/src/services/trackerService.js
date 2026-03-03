@@ -70,6 +70,17 @@ class TrackerService {
     return true;
   }
 
+  removePeerFromFile({ peerId, fileId }) {
+    if (!this.store.getPeer(peerId)) return false;
+    const file = this.store.getFile(fileId);
+    if (!file) return false;
+    this.store.deletePeerFile(peerId, fileId);
+    if (this.store.listPeerFilesForFile(fileId).length === 0) {
+      this.store.deleteFile(fileId);
+    }
+    return true;
+  }
+
   getPeersForFile(fileId, requesterPeerId = null) {
     const entries = this.store.listPeerFilesForFile(fileId);
     const peers = [];

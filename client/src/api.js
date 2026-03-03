@@ -1,12 +1,27 @@
-const DEFAULT_BASE_URL = "http://localhost:5001";
+function detectDefaultBaseUrl() {
+  if (typeof window === "undefined") return "http://localhost:5001";
+  const host = window.location.hostname || "localhost";
+  return `http://${host}:5001`;
+}
 
 export async function http(baseUrl, method, path, body) {
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
-  const res = await fetch(`${baseUrl}${path}`, {
-    method,
-    headers: isForm ? undefined : { "content-type": "application/json" },
-    body: body ? (isForm ? body : JSON.stringify(body)) : undefined
-  });
+  const headers = {};
+  if (body && !isForm) {
+    headers["content-type"] = "application/json";
+  }
+  const target = `${baseUrl}${path}`;
+
+  let res;
+  try {
+    res = await fetch(target, {
+      method,
+      headers: Object.keys(headers).length > 0 ? headers : undefined,
+      body: body ? (isForm ? body : JSON.stringify(body)) : undefined
+    });
+  } catch (err) {
+    throw new Error(`${method} ${target} failed: ${err.message}`);
+  }
   if (!res.ok) {
     let msg = `${method} ${path} failed (${res.status})`;
     try {
@@ -21,7 +36,7 @@ export async function http(baseUrl, method, path, body) {
 }
 
 export function getDefaultBaseUrl() {
-  return DEFAULT_BASE_URL;
+  return detectDefaultBaseUrl();
 }
 
 export async function uploadFile(baseUrl, file) {

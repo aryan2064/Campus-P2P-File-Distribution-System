@@ -136,6 +136,14 @@ class PieceManager {
     return entry.states.filter((s) => s === PIECE_STATE.COMPLETED).length;
   }
 
+  removeFileData(fileId) {
+    const entry = this.files.get(fileId);
+    if (entry && fs.existsSync(entry.fileDir)) {
+      fs.rmSync(entry.fileDir, { recursive: true, force: true });
+    }
+    this.files.delete(fileId);
+  }
+
   hasAssembledFile(fileId) {
     const entry = this.ensureFile(fileId);
     return fs.existsSync(entry.outputPath);

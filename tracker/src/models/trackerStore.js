@@ -85,12 +85,24 @@ class TrackerStore {
     return entry;
   }
 
+  deletePeerFile(peerId, fileId) {
+    const key = `${peerId}:${fileId}`;
+    return this.peerFiles.delete(key);
+  }
+
   listPeerFilesForFile(fileId) {
     const rows = [];
     for (const entry of this.peerFiles.values()) {
       if (entry.fileId === fileId) rows.push(entry);
     }
     return rows;
+  }
+
+  deleteFile(fileId) {
+    this.files.delete(fileId);
+    for (const key of this.peerFiles.keys()) {
+      if (key.endsWith(`:${fileId}`)) this.peerFiles.delete(key);
+    }
   }
 
   exportState() {
