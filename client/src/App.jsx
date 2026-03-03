@@ -11,6 +11,14 @@ export default function App() {
   const [error, setError] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [downloadIds, setDownloadIds] = useState(() => {
+    try {
+      const raw = window.localStorage.getItem("p2p_download_ids");
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
   const [ownerTokens, setOwnerTokens] = useState(() => {
     try {
       const raw = window.localStorage.getItem("p2p_owner_tokens");
@@ -24,6 +32,15 @@ export default function App() {
     setOwnerTokens(next);
     try {
       window.localStorage.setItem("p2p_owner_tokens", JSON.stringify(next));
+    } catch {
+      // ignore storage failures
+    }
+  }
+
+  function saveDownloadIds(next) {
+    setDownloadIds(next);
+    try {
+      window.localStorage.setItem("p2p_download_ids", JSON.stringify(next));
     } catch {
       // ignore storage failures
     }
@@ -49,8 +66,7 @@ export default function App() {
       setFiles(listed);
 
       const tracked = {};
-      const ids = new Set([...Object.keys(downloads), ...listed.map((f) => f.fileId)]);
-      for (const id of ids) {
+      for (const id of downloadIds) {
         try {
           tracked[id] = await http(baseUrl, "GET", `/local/downloads/${id}/status`);
         } catch {
@@ -90,6 +106,9 @@ export default function App() {
     setStatusMessage("");
     try {
       await http(baseUrl, "POST", "/local/downloads/start", { fileId });
+      if (!downloadIds.includes(fileId)) {
+        saveDownloadIds([...downloadIds, fileId]);
+      }
       setStatusMessage(`Download started for ${fileId}`);
       await refreshAll();
     } catch (err) {
@@ -109,6 +128,7 @@ export default function App() {
       const next = { ...ownerTokens };
       delete next[fileId];
       saveOwnerTokens(next);
+      saveDownloadIds(downloadIds.filter((id) => id !== fileId));
       setStatusMessage(`Stopped sharing: ${fileId}`);
       await refreshAll();
     } catch (err) {
@@ -155,7 +175,7 @@ export default function App() {
     const t = setInterval(refreshAll, 2000);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [connected, baseUrl]);
+  }, [connected, baseUrl, downloadIds]);
 
   return (
     <main className="page">
@@ -235,7 +255,7 @@ export default function App() {
                     <button disabled={busy} onClick={() => startDownload(f.fileId)}>
                       Download
                     </button>
-                    {downloads[f.fileId]?.assembledFile && ownerTokens[f.fileId] && (
+                    {ownerTokens[f.fileId] && (
                       <button
                         className="danger-btn"
                         disabled={busy}
