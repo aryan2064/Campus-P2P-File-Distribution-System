@@ -66,13 +66,28 @@ export default function App() {
       setFiles(listed);
 
       const tracked = {};
+      const staleIds = [];
       for (const id of downloadIds) {
         try {
           tracked[id] = await http(baseUrl, "GET", `/local/downloads/${id}/status`);
-        } catch {
-          // ignore unknown local download sessions
+        } catch (err) {
+          const isUnknown = err?.status === 404 || /unknown file/i.test(err?.message || "");
+          if (isUnknown) {
+            staleIds.push(id);
+            continue;
+          }
+          throw err;
         }
       }
+
+      if (staleIds.length > 0) {
+        const staleSet = new Set(staleIds);
+        const nextIds = downloadIds.filter((id) => !staleSet.has(id));
+        if (nextIds.length !== downloadIds.length) {
+          saveDownloadIds(nextIds);
+        }
+      }
+
       setDownloads(tracked);
     } catch (err) {
       setError(err.message);

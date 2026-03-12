@@ -20,7 +20,8 @@ function runBench(peerCount, idx) {
       BENCH_PEER_COUNT: String(peerCount),
       BENCH_TRACKER_PORT: String(BASE_TRACKER_PORT + idx * 20),
       BENCH_BASE_PEER_PORT: String(BASE_PEER_PORT + idx * 20),
-      BENCH_BASE_CONTROL_PORT: String(BASE_CONTROL_PORT + idx * 20)
+      BENCH_BASE_CONTROL_PORT: String(BASE_CONTROL_PORT + idx * 20),
+      BENCH_PEER_HOST: process.env.BENCH_PEER_HOST || "127.0.0.1"
     };
 
     const child = spawn("node", ["scripts/benchmark.js"], {

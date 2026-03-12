@@ -97,9 +97,8 @@ class PieceManager {
     }
   }
 
-  async savePiece(fileId, pieceIndex, base64Data) {
+  savePieceBuffer(fileId, pieceIndex, raw) {
     const entry = this.ensureFile(fileId);
-    const raw = Buffer.from(base64Data, "base64");
     const expectedHash = entry.metadata.pieceHashes[pieceIndex];
     const actualHash = sha256Buffer(raw);
     if (actualHash !== expectedHash) {
@@ -112,6 +111,11 @@ class PieceManager {
     entry.states[pieceIndex] = PIECE_STATE.COMPLETED;
     this.persistManifest(fileId);
     return true;
+  }
+
+  async savePiece(fileId, pieceIndex, base64Data) {
+    const raw = Buffer.from(base64Data, "base64");
+    return this.savePieceBuffer(fileId, pieceIndex, raw);
   }
 
   readPiece(fileId, pieceIndex) {

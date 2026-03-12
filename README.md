@@ -1,212 +1,116 @@
 # Campus P2P File Distribution System
 
-LAN-only academic P2P file distribution project with:
-- Tracker for metadata and peer discovery
-- Peer nodes with TCP piece exchange
-- Piece hashing, resume manifests, rarest-first selection baseline
+A distributed Peer-to-Peer (P2P) file sharing system designed for Local Area Network (LAN) environments. This project implements tracker-based discovery and concurrent TCP piece exchange to demonstrate core distributed systems principles including data fragmentation, integrity verification, and fault tolerance.
 
-## Current Implementation
+## Core Objectives
 
-- `tracker`:
-  - Layered structure (`models/services/routes/middleware`)
-  - Peer register + heartbeat + dead-peer eviction
-  - File register, file list/details, peer discovery, bitfield updates
-  - Input validation via Zod
-  - Tracker stats endpoint (`/api/stats`)
-  - In-memory or file-backed persistence (`TRACKER_STORE=memory|file`)
-- `peer`:
-  - Local control API (`/local/*`)
-  - TCP P2P server/client with length-prefixed JSON protocol
-  - Piece manager with `NEEDED/IN_PROGRESS/COMPLETED`
-  - Per-piece SHA-256 verification
-  - Resume via persisted manifest and piece files
-  - Final file reassembly after all pieces are verified
-  - Rarest-first downloader baseline
-- `shared`:
-  - Message types
-  - Framing encode/decode
-  - SHA-256 helper
-- `client`:
-  - React dashboard for file list, progress, peer stats, and contribution metrics
+* **Decoupled Control Plane:** Implementation of a Node.js tracker to manage swarm metadata without handling file payloads.
+* **Custom Data Plane Protocol:** Development of a length-prefixed JSON protocol over TCP for peer-to-peer communication.
+* **Data Integrity:** Piece-level SHA-256 hashing and validation before file reassembly.
+* **Availability Logic:** Rarest-first piece selection to optimize swarm health.
+* **Resilience:** Support for interrupted download resumption via persisted manifests and heartbeats for stale peer eviction.
 
-## Repository Layout
+---
 
-```text
-/tracker/src
-/peer/src
-/shared/src
-/client
-/scripts
-```
+## System Architecture
 
-## Run
+### 1. Tracker (Control Plane)
 
-### 1) Install dependencies
+The tracker acts as the central coordination point. It maintains an index of active peers and the availability of file chunks.
+
+* **Functionality:** Peer registration, heartbeat monitoring, and bitfield tracking.
+* **Persistence:** Configurable storage (in-memory or file-backed).
+* **API:** RESTful endpoints for file registration and peer discovery.
+
+### 2. Peer Node (Data Plane)
+
+Each node operates as both a TCP server and a client.
+
+* **Chunk Management:** Files are partitioned into chunks; each chunk is verified against a SHA-256 hash provided by the tracker.
+* **Download State Machine:** Tracks chunks via `NEEDED`, `IN_PROGRESS`, and `COMPLETED` states.
+* **Concurrency:** Facilitates simultaneous downloads from multiple peers to maximize LAN bandwidth utilization.
+* **Local Control:** Provides a local API for the dashboard to trigger uploads, downloads, and file reassembly.
+
+### 3. Client Dashboard
+
+A React-based interface for managing the local peer node.
+
+* **Features:** Progress monitoring, file sharing via multipart upload, and "Save to Device" functionality for completed transfers.
+
+---
+
+## Technical Specifications
+
+### Protocol Definition
+
+Communication utilizes raw TCP sockets. Each message follows a specific framing structure:
+
+* **Prefix:** 4-byte big-endian integer defining payload length.
+* **Payload:** UTF-8 encoded JSON.
+
+**Supported Message Types:**
+
+* `HANDSHAKE`: Initial connection establishment.
+* `BITFIELD`: Exchange of available piece indices.
+* `REQUEST`: Requesting a specific chunk from a peer.
+* `PIECE`: Transmission of the requested data chunk.
+* `HAVE`: Notification to the swarm regarding a newly completed piece.
+
+### Project Structure
+
+* `/tracker`: Tracker service logic (models, services, routes).
+* `/peer`: Peer service, TCP server/client, and piece manager.
+* `/shared`: Common utilities for hashing and message framing.
+* `/client`: Frontend dashboard (React + Vite).
+* `/scripts`: Automation for benchmarking and scaling tests.
+
+---
+
+## Installation and Execution
+
+### 1. Setup
 
 ```bash
 npm install
+cp .env.example .env
+
 ```
 
-### 2) Configure environment
+### 2. Manual Start
 
-1. Copy `.env.example` to `.env`.
-2. Keep defaults for local testing.
-3. For LAN usage, set `PEER_HOST` and `TRACKER_URL` to your host machine IP.
+**Tracker:**
 
-### 3) Start services (single machine)
-
-Terminal 1:
 ```bash
 npm run dev:tracker
+
 ```
 
-Terminal 2 (peer 1):
+**Peer:**
+
 ```bash
 npm run dev:peer
+
 ```
 
-Terminal 3 (dashboard):
+**Dashboard:**
+
 ```bash
 npm run dev:client
+
 ```
 
-### 4) Use from GUI (recommended)
+## Benchmarking and Validation
 
-1. Open `http://localhost:5173`. On other device in same network open : `http://192.168.29.43:5173/`
-2. Set **Peer API URL** to `http://localhost:5001`. for other devices :`http://192.168.29.43:5001/`
-3. Click **Connect**.
-4. In **Share a File**, pick a file and click **Start Sharing**.
-5. In **Available Files**, click **Download** (or paste `fileId` in Download by ID).
-6. Track progress in **My Download Sessions**.
-7. Click **Save To Device** to download the completed file to your browser's default download folder.
-8. Click **Stop Sharing** on a file to remove local data for that file and unregister this peer from seeding it.
-   This action is only available on the same device/browser session that originally started sharing that file.
+The system includes a benchmarking harness to evaluate performance across different network conditions and swarm sizes.
 
-### 5) Start a second local peer (optional)
+* **Standard Benchmark:** `npm run benchmark`
+Generates `benchmark-report.json` tracking total transfer duration and throughput.
+* **Scaling Analysis:** `npm run scale:benchmark`
+Executes sequential tests with increasing peer counts (e.g., 2, 3, 4, 5) and outputs a performance summary in `scaling-report.md`.
 
-PowerShell:
-```powershell
-$env:PEER_PORT=7002
-$env:CONTROL_PORT=5002
-$env:PEER_DATA_DIR="$env:TEMP\campus-p2p-peer2"
-npm run dev:peer
-```
+## Known Constraints
 
-Git Bash:
-```bash
-export PEER_PORT=7002
-export CONTROL_PORT=5002
-export PEER_DATA_DIR="/c/Users/<your-user>/AppData/Local/Temp/campus-p2p-peer2"
-npm run dev:peer
-```
+* **Environment:** Designed specifically for LAN use; does not support NAT traversal or DHT.
+* **Security:** Lacks production-grade authentication and TLS.
+* **Compatibility:** Not compatible with the BitTorrent protocol specification.
 
-## Same-Network Multi-Device Setup
-
-To use this across different devices on the same Wi-Fi/LAN:
-
-1. On the host machine, set tracker and peer to LAN-reachable values (example IP `192.168.1.20`):
-```env
-TRACKER_PORT=4000
-TRACKER_URL=http://192.168.1.20:4000
-PEER_HOST=192.168.1.20
-PEER_PORT=7001
-CONTROL_PORT=5001
-```
-2. Start tracker, peer, and dashboard on host machine.
-3. Open firewall ports on host machine: `4000`, `5001`, `7001`, `5173`.
-4. From another device, open dashboard at:
-`http://192.168.1.20:5173`
-5. In dashboard, use Peer API URL:
-`http://192.168.1.20:5001`
-
-Browser downloads from **Save To Device** go to that device's browser default Downloads folder.
-
-## Tests
-
-```bash
-npm --workspace tracker test
-npm --workspace peer test
-```
-
-## Benchmark Harness
-
-Run an automated local benchmark with multiple peers:
-
-```bash
-npm run benchmark
-```
-
-This script:
-- Starts tracker + N peers
-- Seeds a generated 5MB file from peer-1
-- Starts downloads on remaining peers
-- Polls until all complete
-- Writes `benchmark-report.json` with duration and upload/download deltas
-
-Useful env vars:
-- `BENCH_PEER_COUNT` (default `3`)
-- `BENCH_TRACKER_PORT` (default `4100`)
-- `BENCH_BASE_PEER_PORT` (default `7101`)
-- `BENCH_BASE_CONTROL_PORT` (default `5101`)
-- `BENCH_TIMEOUT_MS` (default `120000`)
-
-## Multi-Run Scaling Benchmark
-
-Run sequential benchmark rounds for multiple swarm sizes and generate summary files:
-
-```bash
-npm run scale:benchmark
-```
-
-Outputs:
-- `scaling-report.json`
-- `scaling-report.md` (table format, easy to paste into resume/project docs)
-
-Optional env vars:
-- `BENCH_COUNTS` (comma-separated peer counts, default `2,3,4,5`)
-- `SCALE_BASE_TRACKER_PORT` (default `4200`)
-- `SCALE_BASE_PEER_PORT` (default `7200`)
-- `SCALE_BASE_CONTROL_PORT` (default `5200`)
-
-## One-Command Demo Stack
-
-```bash
-npm run demo:stack
-```
-
-Starts:
-- tracker on `4000`
-- peer1 on control `5001`, p2p `7001`
-- peer2 on control `5002`, p2p `7002`
-- dashboard on `5173`
-
-## Protocol
-
-Length-prefixed JSON over TCP:
-- 4-byte big-endian payload length
-- UTF-8 JSON payload
-
-Message types:
-- `HANDSHAKE`
-- `BITFIELD`
-- `REQUEST`
-- `PIECE`
-- `HAVE`
-- `HEARTBEAT`
-
-## Notes
-
-- Tracker file-backed mode:
-
-```bash
-$env:TRACKER_STORE="file"
-$env:TRACKER_STATE_FILE="C:/tmp/campus-p2p-tracker-state.json"
-npm run dev:tracker
-```
-
-- Peer assembles the final file automatically after all pieces are verified; pieces/manifests are retained for resume and seeding.
-## Environment Configuration
-
-1. Copy `.env.example` to `.env`.
-2. Adjust ports and paths as needed.
-3. Tracker and peer services auto-load `.env` at startup.

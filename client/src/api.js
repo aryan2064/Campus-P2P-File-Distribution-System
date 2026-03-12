@@ -20,8 +20,11 @@ export async function http(baseUrl, method, path, body) {
       body: body ? (isForm ? body : JSON.stringify(body)) : undefined
     });
   } catch (err) {
-    throw new Error(`${method} ${target} failed: ${err.message}`);
+    const wrapped = new Error(`${method} ${target} failed: ${err.message}`);
+    wrapped.cause = err;
+    throw wrapped;
   }
+
   if (!res.ok) {
     let msg = `${method} ${path} failed (${res.status})`;
     try {
@@ -30,8 +33,13 @@ export async function http(baseUrl, method, path, body) {
     } catch {
       // ignored
     }
-    throw new Error(msg);
+    const wrapped = new Error(msg);
+    wrapped.status = res.status;
+    wrapped.path = path;
+    wrapped.method = method;
+    throw wrapped;
   }
+
   return res.json();
 }
 

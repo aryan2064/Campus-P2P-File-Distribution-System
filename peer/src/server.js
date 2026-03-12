@@ -5,7 +5,7 @@ const fs = require("fs");
 const crypto = require("crypto");
 const express = require("express");
 const multer = require("multer");
-const { computeFilePieces } = require("./hashUtil");
+const { computeFileMetadata, iterateFilePieces } = require("./hashUtil");
 const { PieceManager } = require("./pieceManager");
 const trackerClient = require("./trackerClient");
 const { PeerWire } = require("./peerWire");
@@ -118,7 +118,7 @@ app.delete("/local/files/:fileId", async (req, res) => {
 });
 
 async function registerAndSeedFile(filePath, fileNameOverride = null, ownerToken = null) {
-  const computed = computeFilePieces(filePath, PIECE_SIZE);
+  const computed = await computeFileMetadata(filePath, PIECE_SIZE);
   const finalFileName = fileNameOverride || computed.fileName;
   const registerResp = await trackerClient.registerFile({
     peerId,
@@ -138,11 +138,14 @@ async function registerAndSeedFile(filePath, fileNameOverride = null, ownerToken
   };
   pieceManager.initFile(metadata);
 
-  for (let i = 0; i < computed.pieces.length; i += 1) {
-    await pieceManager.savePiece(metadata.fileId, i, computed.pieces[i].toString("base64"));
-  }
+  await iterateFilePieces(filePath, PIECE_SIZE, async (piece, pieceIndex) => {
+    const ok = pieceManager.savePieceBuffer(metadata.fileId, pieceIndex, piece);
+    if (!ok) {
+      throw new Error(`seed piece hash mismatch at index ${pieceIndex}`);
+    }
+  });
+
   pieceManager.markSeeder(metadata.fileId);
-  pieceManager.assembleFile(metadata.fileId);
 
   await trackerClient.updateBitfield(metadata.fileId, {
     peerId,
@@ -283,3 +286,4 @@ function getLocalIp() {
   }
   return null;
 }
+
